@@ -1,8 +1,9 @@
 import { Chart } from 'chart.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     createStatusDistributionData,
     createStatusDistributionOptions,
+    createDoughnutCenterPlugin,
     type Stats,
 } from '../src/ProjectStatusTracker';
 import { createBarOptions, createDoughnutOptions } from '../src/ProjectStatusTracker';
@@ -24,6 +25,28 @@ describe('status distribution chart', () => {
         expect(chart.labels).toEqual(['Planned', 'Active', 'On Hold', 'Completed', 'Cancelled']);
         expect(chart.datasets[0].data).toEqual([2, 3, 1, 3, 1]);
         expect(chart.datasets[0].backgroundColor).toEqual(['#6c757d', '#0d6efd', '#ffc107', '#198754', '#dc3545']);
+    });
+
+    it('draws the total and its label at the center of the doughnut', () => {
+        const ctx = {
+            save: vi.fn(),
+            restore: vi.fn(),
+            fillText: vi.fn(),
+            textAlign: '',
+            textBaseline: '',
+            fillStyle: '',
+            font: '',
+        };
+        const plugin = createDoughnutCenterPlugin(stats.total);
+        const chart = {
+            ctx,
+            getDatasetMeta: () => ({ data: [{ x: 50, y: 60 }] }),
+        };
+
+        plugin.afterDraw?.(chart as never, {} as never, {} as never);
+
+        expect(ctx.fillText).toHaveBeenNthCalledWith(1, '10', 50, 53);
+        expect(ctx.fillText).toHaveBeenNthCalledWith(2, 'projects', 50, 77);
     });
 
     it('formats tooltip values with their percentage of all projects', () => {
