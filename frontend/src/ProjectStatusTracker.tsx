@@ -98,10 +98,10 @@ function describeEvent(evt: StatusEvent): string {
 // tone = Bootstrap color, color = chart color
 const badgeStyles: Record<ProjectStatus, { label: string; tone: string; color: string }> = {
     planned: { label: 'Planned', tone: 'secondary', color: '#6c757d' },
-    active: { label: 'Active', tone: 'primary', color: '#0d6efd' },
-    on_hold: { label: 'On Hold', tone: 'warning', color: '#ffc107' },
+    active: { label: 'Active', tone: 'primary', color: '#0b56c7' },
+    on_hold: { label: 'On Hold', tone: 'warning', color: '#e0b226' },
     completed: { label: 'Completed', tone: 'success', color: '#198754' },
-    cancelled: { label: 'Cancelled', tone: 'danger', color: '#dc3545' },
+    cancelled: { label: 'Cancelled', tone: 'danger', color: '#c23240' },
 };
 const statusOrder = Object.keys(badgeStyles) as ProjectStatus[];
 
