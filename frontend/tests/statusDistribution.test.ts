@@ -24,7 +24,7 @@ describe('status distribution chart', () => {
 
         expect(chart.labels).toEqual(['Planned', 'Active', 'On Hold', 'Completed', 'Cancelled']);
         expect(chart.datasets[0].data).toEqual([2, 3, 1, 3, 1]);
-        expect(chart.datasets[0].backgroundColor).toEqual(['#6c757d', '#0d6efd', '#ffc107', '#198754', '#dc3545']);
+        expect(chart.datasets[0].backgroundColor).toEqual(['#77827a', '#3f6fb0', '#c08c1a', '#0a7d5f', '#a8452c']);
     });
 
     it('draws the total and its label at the center of the doughnut', () => {

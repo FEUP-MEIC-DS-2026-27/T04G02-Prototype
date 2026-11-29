@@ -95,13 +95,15 @@ function describeEvent(evt: StatusEvent): string {
     if ('deadline' in evt) return 'deadline updated';
     return 'updated';
 }
-// tone = Bootstrap color, color = chart color
+// tone = Bootstrap color, color = chart color.
+// Chart colors come from h.i's shared chart palette (CHART_COLORS in VA3's
+// features/events/analytics.ts, also used by VA2), checked for colour-blind separation.
 const badgeStyles: Record<ProjectStatus, { label: string; tone: string; color: string }> = {
-    planned: { label: 'Planned', tone: 'secondary', color: '#6c757d' },
-    active: { label: 'Active', tone: 'primary', color: '#0b56c7' },
-    on_hold: { label: 'On Hold', tone: 'warning', color: '#e0b226' },
-    completed: { label: 'Completed', tone: 'success', color: '#198754' },
-    cancelled: { label: 'Cancelled', tone: 'danger', color: '#c23240' },
+    planned: { label: 'Planned', tone: 'secondary', color: '#77827a' },
+    active: { label: 'Active', tone: 'primary', color: '#3f6fb0' },
+    on_hold: { label: 'On Hold', tone: 'warning', color: '#c08c1a' },
+    completed: { label: 'Completed', tone: 'success', color: '#0a7d5f' },
+    cancelled: { label: 'Cancelled', tone: 'danger', color: '#a8452c' },
 };
 const statusOrder = Object.keys(badgeStyles) as ProjectStatus[];
 
@@ -205,10 +207,10 @@ export function createDoughnutCenterPlugin(total: number): Plugin<'doughnut'> {
             ctx.save();
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#212529';
+            ctx.fillStyle = '#082f49'; // h.i --hi-ink
             ctx.font = '600 30px system-ui, sans-serif';
             ctx.fillText(String(total), arc.x, arc.y - 7);
-            ctx.fillStyle = '#6c757d';
+            ctx.fillStyle = '#5b7082'; // h.i --hi-muted
             ctx.font = '12px system-ui, sans-serif';
             ctx.fillText(total === 1 ? 'project' : 'projects', arc.x, arc.y + 17);
             ctx.restore();
