@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Chart as ChartJS, ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
+import { Chart as ChartJS, ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend, type Plugin } from 'chart.js';
 import { Doughnut,Bar } from 'react-chartjs-2';
 import ErrorMessage from './ErrorMessage';
 import Loading from './Loading';
@@ -95,13 +95,15 @@ function describeEvent(evt: StatusEvent): string {
     if ('deadline' in evt) return 'deadline updated';
     return 'updated';
 }
-// tone = Bootstrap color, color = chart color
+// tone = Bootstrap color, color = chart color.
+// Chart colors come from h.i's shared chart palette (CHART_COLORS in VA3's
+// features/events/analytics.ts, also used by VA2), checked for colour-blind separation.
 const badgeStyles: Record<ProjectStatus, { label: string; tone: string; color: string }> = {
-    planned: { label: 'Planned', tone: 'secondary', color: '#6c757d' },
-    active: { label: 'Active', tone: 'primary', color: '#0b56c7' },
-    on_hold: { label: 'On Hold', tone: 'warning', color: '#e0b226' },
-    completed: { label: 'Completed', tone: 'success', color: '#198754' },
-    cancelled: { label: 'Cancelled', tone: 'danger', color: '#c23240' },
+    planned: { label: 'Planned', tone: 'secondary', color: '#77827a' },
+    active: { label: 'Active', tone: 'primary', color: '#3f6fb0' },
+    on_hold: { label: 'On Hold', tone: 'warning', color: '#c08c1a' },
+    completed: { label: 'Completed', tone: 'success', color: '#0a7d5f' },
+    cancelled: { label: 'Cancelled', tone: 'danger', color: '#a8452c' },
 };
 const statusOrder = Object.keys(badgeStyles) as ProjectStatus[];
 
@@ -191,6 +193,28 @@ export function createStatusDistributionData(stats: Stats) {
                 borderWidth: 2,
             },
         ],
+    };
+}
+
+export function createDoughnutCenterPlugin(total: number): Plugin<'doughnut'> {
+    return {
+        id: 'doughnutCenterText',
+        afterDraw(chart) {
+            const arc = chart.getDatasetMeta(0).data[0];
+            if (!arc) return;
+
+            const { ctx } = chart;
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#082f49'; // h.i --hi-ink
+            ctx.font = '600 30px system-ui, sans-serif';
+            ctx.fillText(String(total), arc.x, arc.y - 7);
+            ctx.fillStyle = '#5b7082'; // h.i --hi-muted
+            ctx.font = '12px system-ui, sans-serif';
+            ctx.fillText(total === 1 ? 'project' : 'projects', arc.x, arc.y + 17);
+            ctx.restore();
+        },
     };
 }
 
@@ -498,7 +522,11 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                 ) : chartType === 'bar' ? (
                                     <Bar data={statusDistributionData} options={barOptions} />
                                 ) : (
-                                    <Doughnut data={statusDistributionData} options={doughnutOptions} />
+                                    <Doughnut
+                                        data={statusDistributionData}
+                                        options={doughnutOptions}
+                                        plugins={[createDoughnutCenterPlugin(stats.total)]}
+                                    />
                                 )}
                             </div>
                         </div>
