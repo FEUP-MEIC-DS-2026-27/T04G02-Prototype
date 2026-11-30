@@ -404,6 +404,46 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                 </p>
             </header>
 
+            {loading && <Loading message="Loading projects…" />}
+            {loadError && (
+                <div className="mb-4">
+                    <ErrorMessage message={loadError} />
+                </div>
+            )}
+            {updateError && (
+                <div className="mb-4">
+                    <ErrorMessage message={updateError} />
+                </div>
+            )}
+            {live === 'reconnecting' && (
+                <div className="alert alert-warning small" role="status">
+                    Live updates are disconnected from {sseUrl}. Reconnecting…
+                </div>
+            )}
+
+            {/* 1. Metric Cards */}
+            <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-6 g-3 mb-4">
+                <div className="col">
+                    <div className="card h-100">
+                        <div className="card-body text-center">
+                            <p className="small text-secondary fw-medium mb-1">Total Projects</p>
+                            <p className="h3 mb-0">{stats.total}</p>
+                        </div>
+                    </div>
+                </div>
+                {statusOrder.map((s) => (
+                    <div className="col" key={s}>
+                        <div className="card h-100">
+                            <div className="card-body text-center">
+                                <p className="small text-secondary fw-medium mb-1">{badgeStyles[s].label}</p>
+                                <p className={`h3 text-${badgeStyles[s].tone} mb-0`}>{stats[s]}</p>
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+            
+            {/* 2. Filters */}
             <div className="card mb-4">
                 <div className="card-body">
                     <div className="row g-3 align-items-end">
@@ -456,46 +496,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                 </div>
             </div>
 
-            {loading && <Loading message="Loading projects…" />}
-            {loadError && (
-                <div className="mb-4">
-                    <ErrorMessage message={loadError} />
-                </div>
-            )}
-            {updateError && (
-                <div className="mb-4">
-                    <ErrorMessage message={updateError} />
-                </div>
-            )}
-            {live === 'reconnecting' && (
-                <div className="alert alert-warning small" role="status">
-                    Live updates are disconnected from {sseUrl}. Reconnecting…
-                </div>
-            )}
-
-            {/* 1. Metric Cards */}
-            <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-6 g-3 mb-4">
-                <div className="col">
-                    <div className="card h-100">
-                        <div className="card-body text-center">
-                            <p className="small text-secondary fw-medium mb-1">Total Projects</p>
-                            <p className="h3 mb-0">{stats.total}</p>
-                        </div>
-                    </div>
-                </div>
-                {statusOrder.map((s) => (
-                    <div className="col" key={s}>
-                        <div className="card h-100">
-                            <div className="card-body text-center">
-                                <p className="small text-secondary fw-medium mb-1">{badgeStyles[s].label}</p>
-                                <p className={`h3 text-${badgeStyles[s].tone} mb-0`}>{stats[s]}</p>
-                            </div>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {/* 2. Chart & SSE Feed */}
+            {/* 3. Chart & SSE Feed */}
             <div className="row g-3 mb-4">
                 <div className="col-12 col-lg-6">
                     <div className="card h-100">
@@ -559,7 +560,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                 </div>
             </div>
 
-            {/* 3. Project Inventory Table */}
+            {/* 4. Project Inventory Table */}
             <div className="card">
                 <div className="card-body">
                     <h3 className="h5 mb-3">Project Inventory</h3>
