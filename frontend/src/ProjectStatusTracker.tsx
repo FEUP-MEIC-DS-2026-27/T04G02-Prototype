@@ -8,7 +8,7 @@ import { isDeadlineInRange, isRangeActive, isRangeReversed, type DeadlineRange }
 import { summariseMemberProgress } from './memberProgress';
 import { milestoneInfo, sortByAlert, type AlertLevel, type Milestone, type MilestoneState, type ProjectAlert } from './projectAlerts';
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
-
+import { getStatusAge, STUCK_THRESHOLD_DAYS } from './statusAge';
 // Part of the contract with VA3: bump this when the props below change incompatibly.
 export const contractVersion = 1;
 
@@ -35,6 +35,7 @@ interface Project {
     milestones?: Milestone[];
     /** Set for projects imported from h.i's projects-service, which owns their status. */
     source_status?: string | null;
+    status_changed_at?:string|null;
 }
 export interface Stats {
     total: number;
@@ -126,6 +127,22 @@ function StatusBadge({ status }: { status: ProjectStatus }) {
     return (
         <span className={`badge bg-${s.tone}-subtle text-${s.tone}-emphasis rounded-pill px-3 py-2`}>
             {s.label}
+        </span>
+    );
+}
+function StatusAgeCell({ project }: { project: Project }) {
+    const age = getStatusAge(project.status, project.status_changed_at);
+    return (
+        <span className={`text-nowrap small ${age.stuck ? 'text-danger fw-medium' : 'text-secondary'}`}>
+            {age.label}
+            {age.stuck && (
+                <span
+                    className="badge bg-danger-subtle text-danger-emphasis rounded-pill ms-2"
+                    title={`In the same status for more than ${STUCK_THRESHOLD_DAYS} days`}
+                >
+                    Stuck
+                </span>
+            )}
         </span>
     );
 }
@@ -577,6 +594,8 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                     <th scope="col" className="fw-medium small">Deadline</th>
                                     <th scope="col" className="fw-medium small">Alert</th>
                                     <th scope="col" className="fw-medium small">Status</th>
+                                    <th scope="col" className="fw-medium small">Time in status</th>
+
                                     <th scope="col" className="fw-medium small">Change Status</th>
                                 </tr>
                             </thead>
@@ -606,6 +625,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
     <td className="text-nowrap">{formatDeadline(p.deadline)}</td>
     <td><AlertBadge alert={alert} /></td>
     <td><StatusBadge status={p.status} /></td>
+    <td><StatusAgeCell project={p} /></td>
     <td>
         {p.source_status ? (
             <span className="small text-secondary text-nowrap"
@@ -630,7 +650,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
             </tr>
             {open && (
                 <tr id={`milestones-${p.id}`} style={NO_ROW_HOVER}>
-                    <td colSpan={8} className="bg-body-tertiary">
+                    <td colSpan={9} className="bg-body-tertiary">
                         {milestones.length === 0 ? (
                             <p className="text-secondary small mb-0">No milestones for this project.</p>
                         ) : (
@@ -713,7 +733,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
 })}
                                 {!loading && filteredProjects.length === 0 && (
                                     <tr>
-                                        <td colSpan={8} className="text-secondary text-center">No projects match these filters.</td>
+                                        <td colSpan={9} className="text-secondary text-center">No projects match these filters.</td>
                                     </tr>
                                 )}
                             </tbody>

@@ -22,10 +22,21 @@ class Project extends Model
         'source_status',
     ];
 
-    protected function casts(): array{
+    protected function casts(): array
+    {
         return [
             'milestones' => 'array',
-            'deadline' =>'date:Y-m-d'
-
+            'deadline' => 'date:Y-m-d',
+            'status_changed_at' => 'datetime',
         ];
-}}
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Project $project) {
+            if (! $project->exists || $project->isDirty('status')) {
+                $project->status_changed_at = now();
+            }
+        });
+    }
+}
