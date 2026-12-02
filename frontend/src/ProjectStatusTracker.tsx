@@ -204,23 +204,25 @@ export function createStatusDistributionData(stats: Stats, hidden: HiddenStatuse
     };
 }
 
-export function createDoughnutCenterPlugin(total: number): Plugin<'doughnut'> {
+export function createDoughnutCenterPlugin(total?: number): Plugin<'doughnut'> {
     return {
         id: 'doughnutCenterText',
         afterDraw(chart) {
             const arc = chart.getDatasetMeta(0).data[0];
             if (!arc) return;
 
+            const visibleTotal = total ?? (chart.data.datasets[0]?.data ?? [])
+                .reduce((sum, value) => sum + Number(value ?? 0), 0);
             const { ctx } = chart;
             ctx.save();
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#082f49'; // h.i --hi-ink
             ctx.font = '600 30px system-ui, sans-serif';
-            ctx.fillText(String(total), arc.x, arc.y - 7);
+            ctx.fillText(String(visibleTotal), arc.x, arc.y - 7);
             ctx.fillStyle = '#5b7082'; // h.i --hi-muted
             ctx.font = '12px system-ui, sans-serif';
-            ctx.fillText(total === 1 ? 'project' : 'projects', arc.x, arc.y + 17);
+            ctx.fillText(visibleTotal === 1 ? 'project' : 'projects', arc.x, arc.y + 17);
             ctx.restore();
         },
     };
@@ -415,7 +417,6 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
 
     // Chart Data
     const statusDistributionData = createStatusDistributionData(stats, hiddenStatuses);
-    const visibleTotal = visibleProjectTotal(stats, hiddenStatuses);
     const doughnutOptions = createDoughnutOptions(stats, hiddenStatuses, false);
     const barOptions = createBarOptions(stats, hiddenStatuses);
     const allStatusesHidden = statusOrder.every((status) => hiddenStatuses.has(status));
@@ -558,7 +559,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                     <Doughnut
                                         data={statusDistributionData}
                                         options={doughnutOptions}
-                                        plugins={[createDoughnutCenterPlugin(visibleTotal)]}
+                                        plugins={[createDoughnutCenterPlugin()]}
                                     />
                                 )}
                             </div>

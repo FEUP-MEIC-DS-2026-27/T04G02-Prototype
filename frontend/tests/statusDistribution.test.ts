@@ -71,6 +71,29 @@ describe('status distribution chart', () => {
         expect(ctx.fillText).toHaveBeenNthCalledWith(2, 'projects', 50, 77);
     });
 
+    it('reads the current visible total from the chart when no total is passed', () => {
+        const ctx = {
+            save: vi.fn(),
+            restore: vi.fn(),
+            fillText: vi.fn(),
+            textAlign: '',
+            textBaseline: '',
+            fillStyle: '',
+            font: '',
+        };
+        const plugin = createDoughnutCenterPlugin();
+        const chart = {
+            ctx,
+            data: { datasets: [{ data: [2, 3, 3] }] },
+            getDatasetMeta: () => ({ data: [{ x: 50, y: 60 }] }),
+        };
+
+        plugin.afterDraw?.(chart as never, {} as never, {} as never);
+
+        expect(ctx.fillText).toHaveBeenNthCalledWith(1, '8', 50, 53);
+        expect(ctx.fillText).toHaveBeenNthCalledWith(2, 'projects', 50, 77);
+    });
+
     it('formats tooltip values with their percentage of all projects', () => {
         const options = createStatusDistributionOptions(stats);
         const label = options.plugins.tooltip.callbacks.label;
