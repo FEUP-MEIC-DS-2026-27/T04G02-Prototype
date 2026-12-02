@@ -4,6 +4,7 @@ namespace Tests\Feature\ProjectSource;
 
 use App\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -85,6 +86,26 @@ class ImportSourceProjectsTest extends TestCase
             'status' => 'completed',
             'source_status' => 'Completed',
         ]);
+    }
+
+    public function test_reimporting_the_same_status_keeps_status_changed_at(): void
+    {
+        // The API re-imports on every start, so this must not reset the clock
+        Http::fakeSequence(self::URL)
+            ->push([$this->sourceProject(['status' => 'Active'])])
+            ->push([$this->sourceProject(['status' => 'Active', 'title' => 'Renamed'])])
+            ->push([$this->sourceProject(['status' => 'On Hold', 'title' => 'Renamed'])]);
+
+        $this->travelTo(Carbon::parse('2026-11-01 10:00:00'));
+        $this->artisan('projects:import')->assertSuccessful();
+
+        $this->travelTo(Carbon::parse('2026-11-10 10:00:00'));
+        $this->artisan('projects:import')->assertSuccessful();
+        $this->assertSame('2026-11-01 10:00:00', Project::first()->status_changed_at->toDateTimeString());
+
+        $this->travelTo(Carbon::parse('2026-11-20 15:30:00'));
+        $this->artisan('projects:import')->assertSuccessful();
+        $this->assertSame('2026-11-20 15:30:00', Project::first()->status_changed_at->toDateTimeString());
     }
 
     public function test_projects_with_an_unknown_status_or_no_id_are_skipped(): void

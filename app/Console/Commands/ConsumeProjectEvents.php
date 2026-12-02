@@ -48,7 +48,8 @@ class ConsumeProjectEvents extends Command
                     $this->info(($created ? 'Created' : 'Updated')." project #{$project->id} (external {$project->external_id}) -> {$status}");
                 } elseif (is_numeric($body['project_id'] ?? null)) {
                     // Events published by this app carry our own id; only existing projects are updated
-                    Project::whereKey($body['project_id'])->update(['status' => $status]);
+                    // Through the model, so its saving hook updates status_changed_at
+                    Project::find($body['project_id'])?->update(['status' => $status]);
                     $this->info("Project #{$body['project_id']} -> {$status}");
                 } else {
                     $this->warn('Skipping event without project_id or external_id: '.json_encode($body));
