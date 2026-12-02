@@ -4,6 +4,7 @@ namespace Tests\Feature\Kafka;
 
 use App\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Message\ConsumedMessage;
 use Tests\TestCase;
@@ -48,6 +49,42 @@ class ConsumeProjectEventsTest extends TestCase
         $this->receive(['project_id' => $project->id, 'status' => 'active']);
 
         $this->assertSame('active', $project->fresh()->status);
+    }
+
+    public function test_an_event_from_this_app_moves_status_changed_at(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-01 10:00:00'));
+        $project = Project::factory()->create(['status' => 'planned']);
+
+        $this->travelTo(Carbon::parse('2026-11-20 15:30:00'));
+        $this->receive(['project_id' => $project->id, 'status' => 'active']);
+
+        $this->assertSame('2026-11-20 15:30:00', $project->fresh()->status_changed_at->toDateTimeString());
+    }
+
+    public function test_an_event_from_this_app_with_the_same_status_keeps_status_changed_at(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-01 10:00:00'));
+        $project = Project::factory()->create(['status' => 'planned']);
+
+        $this->travelTo(Carbon::parse('2026-11-20 15:30:00'));
+        $this->receive(['project_id' => $project->id, 'status' => 'planned']);
+
+        $this->assertSame('2026-11-01 10:00:00', $project->fresh()->status_changed_at->toDateTimeString());
+    }
+
+    public function test_an_external_event_moves_status_changed_at_only_on_a_new_status(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-01 10:00:00'));
+        $this->receive(['external_id' => 'ext-1', 'status' => 'planned']);
+
+        $this->travelTo(Carbon::parse('2026-11-10 10:00:00'));
+        $this->receive(['external_id' => 'ext-1', 'status' => 'planned', 'name' => 'Renamed']);
+        $this->assertSame('2026-11-01 10:00:00', Project::first()->status_changed_at->toDateTimeString());
+
+        $this->travelTo(Carbon::parse('2026-11-20 15:30:00'));
+        $this->receive(['external_id' => 'ext-1', 'status' => 'active']);
+        $this->assertSame('2026-11-20 15:30:00', Project::first()->status_changed_at->toDateTimeString());
     }
 
     public function test_an_event_for_an_unknown_id_does_not_create_a_project(): void

@@ -43,7 +43,9 @@ class ProjectController extends Controller
                 'project_id' => (int)$project->id,
                 'name'       => $project->name,
                 'status'     => $project->status,
+                'status_changed_at' => $project->status_changed_at?->toIso8601String(),
                 'timestamp'  => now()->toIso8601String(),
+
             ]
         );
 
