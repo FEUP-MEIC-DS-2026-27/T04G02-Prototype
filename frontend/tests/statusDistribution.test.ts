@@ -4,6 +4,7 @@ import {
     createStatusDistributionData,
     createStatusDistributionOptions,
     createDoughnutCenterPlugin,
+    visibleProjectTotal,
     type Stats,
 } from '../src/ProjectStatusTracker';
 import { createBarOptions, createDoughnutOptions } from '../src/ProjectStatusTracker';
@@ -25,6 +26,27 @@ describe('status distribution chart', () => {
         expect(chart.labels).toEqual(['Planned', 'Active', 'On Hold', 'Completed', 'Cancelled']);
         expect(chart.datasets[0].data).toEqual([2, 3, 1, 3, 1]);
         expect(chart.datasets[0].backgroundColor).toEqual(['#77827a', '#3f6fb0', '#c08c1a', '#0a7d5f', '#a8452c']);
+    });
+
+    it('leaves hidden statuses out of the labels, values and colours', () => {
+        const chart = createStatusDistributionData(stats, new Set(['on_hold', 'cancelled']));
+
+        expect(chart.labels).toEqual(['Planned', 'Active', 'Completed']);
+        expect(chart.datasets[0].data).toEqual([2, 3, 3]);
+        expect(chart.datasets[0].backgroundColor).toEqual(['#77827a', '#3f6fb0', '#0a7d5f']);
+    });
+
+    it('counts only the projects whose status is visible', () => {
+        expect(visibleProjectTotal(stats)).toBe(10);
+        expect(visibleProjectTotal(stats, new Set(['on_hold', 'cancelled']))).toBe(8);
+        expect(visibleProjectTotal(stats, new Set(['planned', 'active', 'on_hold', 'completed', 'cancelled']))).toBe(0);
+    });
+
+    it('uses the visible total for tooltip percentages', () => {
+        const options = createBarOptions(stats, new Set(['planned', 'on_hold', 'completed', 'cancelled']));
+        const label = options.plugins.tooltip.callbacks.label;
+
+        expect(label({ raw: 3 })).toBe(' 3 projects (100%)');
     });
 
     it('draws the total and its label at the center of the doughnut', () => {
