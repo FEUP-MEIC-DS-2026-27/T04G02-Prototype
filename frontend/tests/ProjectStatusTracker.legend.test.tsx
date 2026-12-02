@@ -40,6 +40,7 @@ describe('status chart legend', () => {
     const user = userEvent.setup();
     await renderDashboard();
 
+    expect(screen.getByText('Click a status to hide or show it.')).toBeInTheDocument();
     expect(chart()).toHaveAttribute('data-labels', 'Planned|Active|On Hold|Completed|Cancelled');
     expect(chart()).toHaveTextContent('1,1,1,1,1');
     expect(legendItem('Cancelled')).toHaveAttribute('aria-pressed', 'true');

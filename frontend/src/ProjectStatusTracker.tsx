@@ -249,6 +249,7 @@ export function createDoughnutOptions(stats: Stats, hidden: HiddenStatuses = new
     return {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false as const,
         plugins: {
             // The dashboard renders its own status legend so each status can be toggled.
             legend: { display: showLegend, position: 'bottom' as const },
@@ -261,6 +262,7 @@ export function createBarOptions(stats: Stats, hidden: HiddenStatuses = new Set(
     return {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false as const,
         plugins: { legend: { display: false }, tooltip: createTooltip(stats, hidden) },
         scales: {
             y: { beginAtZero: true, ticks: { precision: 0 } }, // counts are whole numbers
@@ -560,7 +562,15 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                     />
                                 )}
                             </div>
-                            <div className="d-flex flex-wrap justify-content-center gap-2 mt-3" role="group" aria-label="Status legend">
+                            <p id="status-legend-help" className="small text-secondary text-center mt-3 mb-2">
+                                Click a status to hide or show it.
+                            </p>
+                            <div
+                                className="d-flex flex-wrap justify-content-center gap-2"
+                                role="group"
+                                aria-label="Status legend"
+                                aria-describedby="status-legend-help"
+                            >
                                 {statusOrder.map((status) => {
                                     const hidden = hiddenStatuses.has(status);
                                     return (

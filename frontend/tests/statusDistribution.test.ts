@@ -100,12 +100,14 @@ describe('status distribution chart', () => {
 
         expect(options.responsive).toBe(true);
         expect(options.maintainAspectRatio).toBe(false);
+        expect(options.animation).toBe(false);
         expect(options.plugins.legend.position).toBe('bottom');
     });
 
     it('bar: no legend, starts at zero and uses whole-number ticks', () => {
         const options = createBarOptions(stats);
 
+        expect(options.animation).toBe(false);
         expect(options.plugins.legend.display).toBe(false);
         expect(options.scales.y.beginAtZero).toBe(true);
         expect(options.scales.y.ticks.precision).toBe(0);
