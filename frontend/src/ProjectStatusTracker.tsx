@@ -25,7 +25,9 @@ interface ProjectStatusTrackerProps {
     sseUrl?: string;
 }
 
-type ProjectStatus = 'planned' | 'active' | 'on_hold' | 'completed' | 'cancelled';
+export type ProjectStatus = 'planned' | 'active' | 'on_hold' | 'completed' | 'cancelled';
+/** Statuses the coordinator has switched off in the chart legend. */
+export type HiddenStatuses = ReadonlySet<ProjectStatus>;
 interface Project {
     id: number;
     name: string;
@@ -106,9 +108,14 @@ const badgeStyles: Record<ProjectStatus, { label: string; tone: string; color: s
     cancelled: { label: 'Cancelled', tone: 'danger', color: '#a8452c' },
 };
 const statusOrder = Object.keys(badgeStyles) as ProjectStatus[];
+const visibleStatusOrder = (hidden: HiddenStatuses) => statusOrder.filter((status) => !hidden.has(status));
 
+/** Projects counted by the statuses that are currently visible in the chart. */
+export function visibleProjectTotal(stats: Stats, hidden: HiddenStatuses = new Set()): number {
+    return statusOrder.reduce((total, status) => total + (hidden.has(status) ? 0 : stats[status]), 0);
+}
 
-export function createStatusDistributionOptions(stats: Stats) {
+export function createStatusDistributionOptions(stats: Stats, hidden: HiddenStatuses = new Set()) {
     return {
         responsive: true,
         maintainAspectRatio: false,
@@ -116,7 +123,7 @@ export function createStatusDistributionOptions(stats: Stats) {
             legend: {
                 position: 'bottom' as const,
             },
-            tooltip: createTooltip(stats),
+            tooltip: createTooltip(stats, hidden),
         },
     };
 }
@@ -182,13 +189,14 @@ async function readJson<T>(res: Response, what: string): Promise<T> {
     }
     return res.json() as Promise<T>;
 }
-export function createStatusDistributionData(stats: Stats) {
+export function createStatusDistributionData(stats: Stats, hidden: HiddenStatuses = new Set()) {
+    const visibleStatuses = visibleStatusOrder(hidden);
     return {
-        labels: statusOrder.map((s) => badgeStyles[s].label),
+        labels: visibleStatuses.map((s) => badgeStyles[s].label),
         datasets: [
             {
-                data: statusOrder.map((s) => stats[s]),
-                backgroundColor: statusOrder.map((s) => badgeStyles[s].color),
+                data: visibleStatuses.map((s) => stats[s]),
+                backgroundColor: visibleStatuses.map((s) => badgeStyles[s].color),
                 borderColor: '#ffffff',
                 borderWidth: 2,
             },
@@ -196,23 +204,25 @@ export function createStatusDistributionData(stats: Stats) {
     };
 }
 
-export function createDoughnutCenterPlugin(total: number): Plugin<'doughnut'> {
+export function createDoughnutCenterPlugin(total?: number): Plugin<'doughnut'> {
     return {
         id: 'doughnutCenterText',
         afterDraw(chart) {
             const arc = chart.getDatasetMeta(0).data[0];
             if (!arc) return;
 
+            const visibleTotal = total ?? (chart.data.datasets[0]?.data ?? [])
+                .reduce((sum, value) => sum + Number(value ?? 0), 0);
             const { ctx } = chart;
             ctx.save();
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#082f49'; // h.i --hi-ink
             ctx.font = '600 30px system-ui, sans-serif';
-            ctx.fillText(String(total), arc.x, arc.y - 7);
+            ctx.fillText(String(visibleTotal), arc.x, arc.y - 7);
             ctx.fillStyle = '#5b7082'; // h.i --hi-muted
             ctx.font = '12px system-ui, sans-serif';
-            ctx.fillText(total === 1 ? 'project' : 'projects', arc.x, arc.y + 17);
+            ctx.fillText(visibleTotal === 1 ? 'project' : 'projects', arc.x, arc.y + 17);
             ctx.restore();
         },
     };
@@ -220,34 +230,42 @@ export function createDoughnutCenterPlugin(total: number): Plugin<'doughnut'> {
 
 /**
  * Hover tooltip of the status charts: the status name as the title, then the number of
- * projects and their share of all (filtered) projects. Chart.js hides it on mouseout.
+ * projects and their share of the statuses currently visible in the chart. Chart.js
+ * hides it on mouseout.
  */
-function createTooltip(stats: Stats) {
+function createTooltip(stats: Stats, hidden: HiddenStatuses = new Set()) {
+    const total = visibleProjectTotal(stats, hidden);
     return {
         callbacks: {
             title: (items: { label?: string }[]) => items[0]?.label ?? '',
             label: (context: { label?: string; raw?: unknown }) => {
                 const value = Number(context.raw ?? 0);
-                const percentage = stats.total === 0 ? 0 : Math.round((value / stats.total) * 100);
+                const percentage = total === 0 ? 0 : Math.round((value / total) * 100);
                 return ` ${value} ${value === 1 ? 'project' : 'projects'} (${percentage}%)`;
             },
         },
     };
 }
 
-export function createDoughnutOptions(stats: Stats) {
+export function createDoughnutOptions(stats: Stats, hidden: HiddenStatuses = new Set(), showLegend = true) {
     return {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom' as const }, tooltip: createTooltip(stats) },
+        animation: false as const,
+        plugins: {
+            // The dashboard renders its own status legend so each status can be toggled.
+            legend: { display: showLegend, position: 'bottom' as const },
+            tooltip: createTooltip(stats, hidden),
+        },
     };
 }
 
-export function createBarOptions(stats: Stats) {
+export function createBarOptions(stats: Stats, hidden: HiddenStatuses = new Set()) {
     return {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false }, tooltip: createTooltip(stats) },
+        animation: false as const,
+        plugins: { legend: { display: false }, tooltip: createTooltip(stats, hidden) },
         scales: {
             y: { beginAtZero: true, ticks: { precision: 0 } }, // counts are whole numbers
         },
@@ -269,6 +287,9 @@ export default function ProjectStatusTracker({ apiUrl = DEFAULT_API_URL, apiPath
     const [updatingId, setUpdatingId] = useState<number | null>(null);
     const [live, setLive] = useState<LiveState>('connecting');
     const [chartType, setChartType] = useState<ChartType>('bar');
+    // Legend toggles are deliberately independent of the filters: hiding a status
+    // stays in effect when the coordinator changes the programme or deadline range.
+    const [hiddenStatuses, setHiddenStatuses] = useState<Set<ProjectStatus>>(() => new Set());
     const programmes = useMemo(() => [...new Set(projects.map(programmeName).filter(Boolean))].sort(), [projects]);
     const filteredProjects = useMemo(() => projects.filter((p) =>
         (!programme || (programme === UNASSIGNED ? !programmeName(p) : programmeName(p) === programme))
@@ -288,6 +309,13 @@ const toggleExpanded = (id: number) =>
     setExpanded((prev) => {
         const next = new Set(prev);
         if (!next.delete(id)) next.add(id);
+        return next;
+    });
+
+const toggleStatusVisibility = (status: ProjectStatus) =>
+    setHiddenStatuses((prev) => {
+        const next = new Set(prev);
+        if (!next.delete(status)) next.add(status);
         return next;
     });
     const fetchProjects = useCallback(async (signal?: AbortSignal) => {
@@ -388,9 +416,10 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
         : events;
 
     // Chart Data
-    const statusDistributionData = createStatusDistributionData(stats);
-    const doughnutOptions = createDoughnutOptions(stats);
-    const barOptions = createBarOptions(stats);
+    const statusDistributionData = createStatusDistributionData(stats, hiddenStatuses);
+    const doughnutOptions = createDoughnutOptions(stats, hiddenStatuses, false);
+    const barOptions = createBarOptions(stats, hiddenStatuses);
+    const allStatusesHidden = statusOrder.every((status) => hiddenStatuses.has(status));
     //const statusDistributionOptions = createStatusDistributionOptions(stats);
     // Chart Data
     return (
@@ -442,7 +471,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                     </div>
                 ))}
             </div>
-            
+
             {/* 2. Filters */}
             <div className="card mb-4">
                 <div className="card-body">
@@ -520,15 +549,59 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                             <div className="d-flex justify-content-center" style={{ height: '220px' }}>
                                 {stats.total === 0 && !loading ? (
                                     <p className="text-secondary">No projects match these filters.</p>
+                                ) : allStatusesHidden ? (
+                                    <p className="text-secondary text-center" role="status">
+                                        No statuses selected. Click a status in the legend to display data.
+                                    </p>
                                 ) : chartType === 'bar' ? (
                                     <Bar data={statusDistributionData} options={barOptions} />
                                 ) : (
                                     <Doughnut
                                         data={statusDistributionData}
                                         options={doughnutOptions}
-                                        plugins={[createDoughnutCenterPlugin(stats.total)]}
+                                        plugins={[createDoughnutCenterPlugin()]}
                                     />
                                 )}
+                            </div>
+                            <p id="status-legend-help" className="small text-secondary text-center mt-3 mb-2">
+                                Click a status to hide or show it.
+                            </p>
+                            <div
+                                className="d-flex flex-wrap justify-content-center gap-2"
+                                role="group"
+                                aria-label="Status legend"
+                                aria-describedby="status-legend-help"
+                            >
+                                {statusOrder.map((status) => {
+                                    const hidden = hiddenStatuses.has(status);
+                                    return (
+                                        <button
+                                            key={status}
+                                            type="button"
+                                            className={`btn btn-sm ${hidden ? 'btn-outline-secondary' : 'btn-light border'}`}
+                                            aria-pressed={!hidden}
+                                            aria-label={badgeStyles[status].label}
+                                            title={`${hidden ? 'Show' : 'Hide'} ${badgeStyles[status].label}`}
+                                            onClick={() => toggleStatusVisibility(status)}
+                                            style={{
+                                                textDecoration: hidden ? 'line-through' : 'none',
+                                                opacity: hidden ? 0.6 : 1,
+                                            }}
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className="d-inline-block rounded-circle me-1"
+                                                style={{
+                                                    width: '0.65rem',
+                                                    height: '0.65rem',
+                                                    backgroundColor: badgeStyles[status].color,
+                                                    opacity: hidden ? 0.4 : 1,
+                                                }}
+                                            />
+                                            {badgeStyles[status].label}
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
                     </div>
