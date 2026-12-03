@@ -11,6 +11,8 @@ interface DateFieldProps {
     invalid?: boolean;
     /** Id of the element explaining why the field is invalid. */
     describedBy?: string;
+    /** 'YYYY-MM-DD'. Earlier days can't be chosen. */
+    min?: string;
 }
 
 // Days look like plain text until hovered, then like the dashboard's secondary buttons.
@@ -21,7 +23,7 @@ const MENU_STYLE: CSSProperties = { width: 'min(18rem, calc(100vw - 4rem))', top
  * A date picker that looks like the dashboard's selects. The browser's own date input
  * can't be styled, so this draws the calendar with Bootstrap classes (no Bootstrap JS).
  */
-export default function DateField({ id, label, value, onChange, disabled, invalid, describedBy }: DateFieldProps) {
+export default function DateField({ id, label, value, onChange, disabled, invalid, describedBy, min }: DateFieldProps) {
     const [open, setOpen] = useState(false);
     const [activeDay, setActiveDay] = useState(todayIso); // the day the arrow keys move; its month is shown
     const root = useRef<HTMLDivElement>(null);
@@ -30,6 +32,7 @@ export default function DateField({ id, label, value, onChange, disabled, invali
     // The month buttons change activeDay too, but must keep the focus themselves.
     const focusActiveDay = useRef(false);
     const today = todayIso();
+    const tooEarly = (day: string) => !!min && day < min;
 
     useEffect(() => {
         if (open && focusActiveDay.current) activeButton.current?.focus();
@@ -45,9 +48,10 @@ export default function DateField({ id, label, value, onChange, disabled, invali
         return () => document.removeEventListener('pointerdown', closeOutside);
     }, [open]);
 
+    // Disabled days can't take the focus, so the keyboard stops at min
     const moveTo = (day: string) => {
         focusActiveDay.current = true;
-        setActiveDay(day);
+        setActiveDay(tooEarly(day) ? min! : day);
     };
     const openCalendar = () => {
         moveTo(value || todayIso());
@@ -156,6 +160,7 @@ export default function DateField({ id, label, value, onChange, disabled, invali
                                                     tabIndex={day === activeDay ? 0 : -1}
                                                     aria-label={dayLabel(day)}
                                                     aria-current={day === today ? 'date' : undefined}
+                                                    disabled={tooEarly(day)}
                                                     onClick={() => choose(day)}
                                                 >
                                                     {Number(day.slice(8))}
@@ -168,7 +173,7 @@ export default function DateField({ id, label, value, onChange, disabled, invali
                         </tbody>
                     </table>
                     <div className="d-flex justify-content-between border-top pt-2">
-                        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => choose(today)}>Today</button>
+                        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => choose(today)} disabled={tooEarly(today)}>Today</button>
                         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => choose('')} disabled={!value}>Clear</button>
                     </div>
                 </div>
