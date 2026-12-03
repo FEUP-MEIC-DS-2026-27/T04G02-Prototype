@@ -51,6 +51,7 @@ class ImportSourceProjectsTest extends TestCase
             'source_status' => 'Active',
         ]);
         $this->assertSame('2025-03-09', Project::where('external_id', 'INE-25-0001')->first()->deadline->format('Y-m-d'));
+        $this->assertSame('2025-01-01', Project::where('external_id', 'INE-25-0001')->first()->start_date->format('Y-m-d'));
         $this->assertDatabaseHas('projects', ['external_id' => 'INE-25-0002', 'status' => 'on_hold', 'source_status' => 'On Hold']);
         $this->assertDatabaseHas('projects', ['external_id' => 'INE-25-0003', 'status' => 'planned']);
     }

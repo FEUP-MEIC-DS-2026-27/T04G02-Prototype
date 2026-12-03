@@ -182,7 +182,7 @@ Most missing pieces fail quietly, so check these if the dashboard shows the wron
 - has `project-status-api` run `php artisan projects:import --without-samples` on start: it loads every project from `GET /api/projects` and removes the sample projects (only those without an `external_id`) once at least one project was imported. It also removes the projects it imported before that are no longer in projects-service (deleted while the consumer wasn't running); projects from other systems are kept. If the request fails, or none of the projects can be imported (unknown status or no id), the command fails and the API still starts with what the table already has.
 - adds `project-status-source-consumer` (`php artisan kafka:consume-source-projects`), which follows the `projects` topic on h.i's `post-events-kafka` (`created`, `updated` and `deleted` events) and republishes each change on `project-status-events`, so the dashboard updates live. On start it runs the same import first, then reads only new messages (`PROJECTS_SOURCE_OFFSET_RESET=latest`; the image's `KAFKA_OFFSET_RESET=earliest` is for `project-status-consumer`), so changes made while it wasn't running come from the API rather than from replaying the topic.
 
-Source projects are matched on `external_id` (their id, e.g. `INE-25-0001`). Their `title` becomes `name` and their `end` date becomes `deadline`. projects-service owns their status and deadline: the dashboard shows "Set in projects-service" instead of the status select, and `POST /api/projects/{id}/status` and `/deadline` answer 409 for them, since the next sync would overwrite the change. Their milestones can still be edited.
+Source projects are matched on `external_id` (their id, e.g. `INE-25-0001`). Their `title` becomes `name`, and their `start` and `end` dates become `start_date` and `deadline` (the dashboard's period filter uses both). projects-service owns their status and deadline: the dashboard shows "Set in projects-service" instead of the status select, and `POST /api/projects/{id}/status` and `/deadline` answer 409 for them, since the next sync would overwrite the change. Their milestones can still be edited.
 
 | Variable                         | Default    | Meaning                                                   |
 |----------------------------------|------------|-----------------------------------------------------------|
@@ -255,7 +255,9 @@ npm test        # or `npm run test:watch` while developing
 | `tests/ProjectStatusTracker.test.tsx`      | The dashboard against a fake API and SSE hub: loading, status changes, errors, live events, reconnecting, closing the connection on unmount |
 | `tests/ProjectStatusTracker.filters.test.tsx` | Funding programme and project filters (same cases as h.i's browser test), and the `apiPath` prop used behind the h.i gateway |
 | `tests/ProjectStatusTracker.deadlineFilter.test.tsx` | Deadline range filter: which projects, totals, chart and live events it keeps, reversed ranges, clearing |
-| `tests/DateField.test.tsx` | The calendar of the deadline filter: choosing and clearing a date, keyboard, closing, month arithmetic |
+| `tests/ProjectStatusTracker.periodFilter.test.tsx` | Period filter: presets, custom range, disabled end dates, empty period, reset |
+| `tests/periodFilter.test.ts` | Which projects run in a period (start/end overlap, missing dates) and the preset dates |
+| `tests/DateField.test.tsx` | The calendar of the deadline and period filters: choosing and clearing a date, keyboard, closing, `min`, month arithmetic |
 | `tests/federation-contract.test.ts`        | What h.i's VA3 relies on: remote name `project_status`, the `./Dashboard` expose, shared React/router versions, `contractVersion`, and `dist/mf-manifest.json` (only after `npm run build`) |
 
 If a federation contract test fails, h.i will break too. Change `packages/config/src/federation.ts` in h.i at the same time, or don't make the change.

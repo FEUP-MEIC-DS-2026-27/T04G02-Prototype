@@ -35,6 +35,7 @@ class ProjectSourceSync
             'status' => $status,
             'source_status' => $source['status'],
             'deadline' => $this->date($source['end'] ?? null) ?? $project->deadline,
+            'start_date' => $this->date($source['start'] ?? null) ?? $project->start_date,
         ])->save();
 
         return $project;

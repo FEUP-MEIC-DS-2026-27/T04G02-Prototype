@@ -53,6 +53,7 @@ class ConsumeSourceProjectEventsTest extends TestCase
                 'id' => $id,
                 'title' => "Project {$id}",
                 'status' => 'Planned',
+                'start' => '2026-01-15',
                 'end' => '2026-12-31',
             ], $project),
         ];
@@ -72,6 +73,18 @@ class ConsumeSourceProjectEventsTest extends TestCase
             'status' => 'cancelled',
             'source_status' => 'Cancelled',
         ]);
+    }
+
+    public function test_an_update_without_dates_keeps_the_ones_it_had(): void
+    {
+        $this->receive(
+            $this->event('created', 'INE-1'),
+            $this->event('updated', 'INE-1', ['start' => null, 'end' => null]),
+        );
+
+        $project = Project::where('external_id', 'INE-1')->first();
+        $this->assertSame('2026-01-15', $project->start_date->format('Y-m-d'));
+        $this->assertSame('2026-12-31', $project->deadline->format('Y-m-d'));
     }
 
     public function test_it_imports_the_projects_before_following_the_topic(): void

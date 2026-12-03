@@ -18,6 +18,7 @@ class ProjectFactory extends Factory
             // Prefixed so simulated projects are easy to spot and clean up
             'external_id' => 'sim-' . fake()->uuid(),
             'deadline' => fake()->dateTimeBetween('+1 week', '+2 months')->format('Y-m-d'),
+            'start_date' => fake()->dateTimeBetween('-3 months', '-1 week')->format('Y-m-d'),
 
             'milestones' => collect(range(1, fake()->numberBetween(1, 3)))->map(fn () => [
                 'title' => fake()->bs(),

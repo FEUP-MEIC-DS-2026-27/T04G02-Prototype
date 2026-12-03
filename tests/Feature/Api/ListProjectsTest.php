@@ -32,7 +32,7 @@ class ListProjectsTest extends TestCase
         $this->getJson('/api/projects')
             ->assertOk()
             ->assertJsonStructure([
-                'projects' => [['id', 'name', 'status', 'external_id', 'created_at', 'updated_at']],
+                'projects' => [['id', 'name', 'status', 'external_id', 'start_date', 'deadline', 'created_at', 'updated_at']],
                 'stats' => ['total', 'planned', 'active', 'on_hold', 'completed', 'cancelled'],
             ])
             ->assertJsonPath('projects.0.id', $second->id)
