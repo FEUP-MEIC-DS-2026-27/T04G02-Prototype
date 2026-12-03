@@ -223,12 +223,15 @@ export function createStatusDistributionData(stats: Stats, hidden: HiddenStatuse
     };
 }
 
-export function createDoughnutCenterPlugin(total?: number): Plugin<'doughnut'> {
+// The total is read from the chart on every draw: react-chartjs-2 only registers plugins
+// when the chart is created, so a total passed in here would never change with the filters.
+export function createDoughnutCenterPlugin(): Plugin<'doughnut'> {
     return {
         id: 'doughnutCenterText',
         afterDraw(chart) {
             const arc = chart.getDatasetMeta(0).data[0];
             if (!arc) return;
+            const total = chart.data.datasets[0].data.reduce((sum, value) => sum + Number(value), 0);
 
             const visibleTotal = total ?? (chart.data.datasets[0]?.data ?? [])
                 .reduce((sum, value) => sum + Number(value ?? 0), 0);
@@ -246,6 +249,7 @@ export function createDoughnutCenterPlugin(total?: number): Plugin<'doughnut'> {
         },
     };
 }
+const doughnutCenter = createDoughnutCenterPlugin();
 
 /**
  * Hover tooltip of the status charts: the status name as the title, then the number of
@@ -609,7 +613,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                     <Doughnut
                                         data={statusDistributionData}
                                         options={doughnutOptions}
-                                        plugins={[createDoughnutCenterPlugin()]}
+                                        plugins={[doughnutCenter]}
                                     />
                                 )}
                             </div>
