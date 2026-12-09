@@ -4,6 +4,7 @@ import {
     createStatusDistributionData,
     createStatusDistributionOptions,
     createDoughnutCenterPlugin,
+    visibleProjectTotal,
     type Stats,
 } from '../src/ProjectStatusTracker';
 import { createBarOptions, createDoughnutOptions } from '../src/ProjectStatusTracker';
@@ -27,6 +28,27 @@ describe('status distribution chart', () => {
         expect(chart.datasets[0].backgroundColor).toEqual(['#77827a', '#3f6fb0', '#c08c1a', '#0a7d5f', '#a8452c']);
     });
 
+    it('leaves hidden statuses out of the labels, values and colours', () => {
+        const chart = createStatusDistributionData(stats, new Set(['on_hold', 'cancelled']));
+
+        expect(chart.labels).toEqual(['Planned', 'Active', 'Completed']);
+        expect(chart.datasets[0].data).toEqual([2, 3, 3]);
+        expect(chart.datasets[0].backgroundColor).toEqual(['#77827a', '#3f6fb0', '#0a7d5f']);
+    });
+
+    it('counts only the projects whose status is visible', () => {
+        expect(visibleProjectTotal(stats)).toBe(10);
+        expect(visibleProjectTotal(stats, new Set(['on_hold', 'cancelled']))).toBe(8);
+        expect(visibleProjectTotal(stats, new Set(['planned', 'active', 'on_hold', 'completed', 'cancelled']))).toBe(0);
+    });
+
+    it('uses the visible total for tooltip percentages', () => {
+        const options = createBarOptions(stats, new Set(['planned', 'on_hold', 'completed', 'cancelled']));
+        const label = options.plugins.tooltip.callbacks.label;
+
+        expect(label({ raw: 3 })).toBe(' 3 projects (100%)');
+    });
+
     it('draws the total and its label at the center of the doughnut', () => {
         const ctx = {
             save: vi.fn(),
@@ -46,6 +68,29 @@ describe('status distribution chart', () => {
         plugin.afterDraw?.(chart as never, {} as never, {} as never);
 
         expect(ctx.fillText).toHaveBeenNthCalledWith(1, '10', 50, 53);
+        expect(ctx.fillText).toHaveBeenNthCalledWith(2, 'projects', 50, 77);
+    });
+
+    it('reads the current visible total from the chart when no total is passed', () => {
+        const ctx = {
+            save: vi.fn(),
+            restore: vi.fn(),
+            fillText: vi.fn(),
+            textAlign: '',
+            textBaseline: '',
+            fillStyle: '',
+            font: '',
+        };
+        const plugin = createDoughnutCenterPlugin();
+        const chart = {
+            ctx,
+            data: { datasets: [{ data: [2, 3, 3] }] },
+            getDatasetMeta: () => ({ data: [{ x: 50, y: 60 }] }),
+        };
+
+        plugin.afterDraw?.(chart as never, {} as never, {} as never);
+
+        expect(ctx.fillText).toHaveBeenNthCalledWith(1, '8', 50, 53);
         expect(ctx.fillText).toHaveBeenNthCalledWith(2, 'projects', 50, 77);
     });
 
@@ -78,12 +123,14 @@ describe('status distribution chart', () => {
 
         expect(options.responsive).toBe(true);
         expect(options.maintainAspectRatio).toBe(false);
+        expect(options.animation).toBe(false);
         expect(options.plugins.legend.position).toBe('bottom');
     });
 
     it('bar: no legend, starts at zero and uses whole-number ticks', () => {
         const options = createBarOptions(stats);
 
+        expect(options.animation).toBe(false);
         expect(options.plugins.legend.display).toBe(false);
         expect(options.scales.y.beginAtZero).toBe(true);
         expect(options.scales.y.ticks.precision).toBe(0);
