@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRunningInPeriod, presetRange } from '../src/periodFilter';
+import { isInPeriod, isRunningInPeriod, presetRange } from '../src/periodFilter';
 
 const NOVEMBER = { from: '2026-11-01', to: '2026-11-30' };
 
@@ -49,5 +49,28 @@ describe('presetRange', () => {
 
   it('leaves both ends open for all time', () => {
     expect(presetRange('all', '2026-12-03')).toEqual({ from: '', to: '' });
+  });
+});
+
+describe('isInPeriod', () => {
+  const range = { from: '2026-06-01', to: '2026-06-30' };
+  const spansJune = { start_date: '2026-01-01', deadline: '2026-12-31' };
+  const dueInJune = { start_date: '2026-01-01', deadline: '2026-06-15' };
+  const undated = { start_date: null, deadline: null };
+
+  it.each([
+    [spansJune, 'running', true],
+    [spansJune, 'deadline', false],
+    [dueInJune, 'running', true],
+    [dueInJune, 'deadline', true],
+    [undated, 'running', true],
+    [undated, 'deadline', false],
+  ] as const)('%o matched by %s: %s', (project, match, expected) => {
+    expect(isInPeriod(project, range, match)).toBe(expected);
+  });
+
+  it('keeps every project when the range is empty, whatever the match', () => {
+    expect(isInPeriod(undated, { from: '', to: '' }, 'deadline')).toBe(true);
+    expect(isInPeriod(undated, { from: '', to: '' }, 'running')).toBe(true);
   });
 });
