@@ -5,11 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addMonths, dayLabel, monthWeeks, todayIso } from '../src/calendar';
 import DateField from '../src/DateField';
 
-function Harness({ initial }: { initial: string }) {
+function Harness({ initial, min }: { initial: string; min?: string }) {
   const [value, setValue] = useState(initial);
   return (
     <>
-      <DateField id="due" label="Due" value={value} onChange={setValue} />
+      <DateField id="due" label="Due" value={value} onChange={setValue} min={min} />
       <button type="button">Elsewhere</button>
     </>
   );
@@ -19,9 +19,9 @@ const field = () => screen.getByRole('combobox', { name: 'Due' });
 const calendar = () => within(screen.getByRole('dialog', { name: 'Choose due' }));
 const day = (iso: string) => calendar().getByRole('button', { name: dayLabel(iso) });
 
-async function openCalendar(initial = '') {
+async function openCalendar(initial = '', min?: string) {
   const user = userEvent.setup();
-  render(<Harness initial={initial} />);
+  render(<Harness initial={initial} min={min} />);
   await user.click(field());
   return user;
 }
@@ -129,5 +129,31 @@ describe('DateField', () => {
     await user.click(field());
     await user.click(calendar().getByRole('button', { name: 'Clear' }));
     expect(field()).toHaveTextContent('Any date');
+  });
+
+  it('disables the days before min', async () => {
+    const user = await openCalendar('', '2026-11-20');
+
+    expect(day('2026-11-19')).toBeDisabled();
+    expect(day('2026-11-20')).toBeEnabled();
+    await user.click(day('2026-11-19'));
+    expect(field()).toHaveTextContent('Any date');
+    expect(calendar().getByRole('button', { name: 'Today' })).toBeEnabled();
+  });
+
+  it('stops the keyboard at min', async () => {
+    const user = await openCalendar('', '2026-11-20');
+
+    await user.keyboard('{ArrowUp}');
+    expect(day('2026-11-20')).toHaveFocus();
+    await user.keyboard('{PageUp}{Enter}');
+    expect(field()).toHaveTextContent('2026-11-20');
+  });
+
+  it('opens on min and disables Today when today is too early', async () => {
+    await openCalendar('', '2026-12-10');
+
+    expect(day('2026-12-10')).toHaveFocus();
+    expect(calendar().getByRole('button', { name: 'Today' })).toBeDisabled();
   });
 });

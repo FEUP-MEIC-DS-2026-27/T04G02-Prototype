@@ -7,6 +7,7 @@ export interface FakeProject {
   name: string;
   status: Status;
   programme?: string | null;
+  start_date?: string | null;
   deadline?: string | null;
   source_status?: string | null;
 }

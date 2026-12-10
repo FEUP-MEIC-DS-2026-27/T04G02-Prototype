@@ -59,9 +59,10 @@ describe('status distribution chart', () => {
             fillStyle: '',
             font: '',
         };
-        const plugin = createDoughnutCenterPlugin(stats.total);
+        const plugin = createDoughnutCenterPlugin();
         const chart = {
             ctx,
+            data: createStatusDistributionData(stats),
             getDatasetMeta: () => ({ data: [{ x: 50, y: 60 }] }),
         };
 
@@ -92,6 +93,24 @@ describe('status distribution chart', () => {
 
         expect(ctx.fillText).toHaveBeenNthCalledWith(1, '8', 50, 53);
         expect(ctx.fillText).toHaveBeenNthCalledWith(2, 'projects', 50, 77);
+     });
+
+    it('updates the center total when the chart data changes', () => {
+        const ctx = { save: vi.fn(), restore: vi.fn(), fillText: vi.fn() };
+        const plugin = createDoughnutCenterPlugin();
+        const chart = {
+            ctx,
+            data: createStatusDistributionData(stats),
+            getDatasetMeta: () => ({ data: [{ x: 50, y: 60 }] }),
+        };
+        plugin.afterDraw?.(chart as never, {} as never, {} as never);
+
+        // A filter leaves one project: react-chartjs-2 updates the data, not the plugin
+        chart.data = createStatusDistributionData({ total: 1, planned: 0, active: 1, on_hold: 0, completed: 0, cancelled: 0 });
+        plugin.afterDraw?.(chart as never, {} as never, {} as never);
+
+        expect(ctx.fillText).toHaveBeenNthCalledWith(3, '1', 50, 53);
+        expect(ctx.fillText).toHaveBeenNthCalledWith(4, 'project', 50, 77);
     });
 
     it('formats tooltip values with their percentage of all projects', () => {

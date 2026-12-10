@@ -19,6 +19,7 @@ class Project extends Model
         'external_id',
         'milestones',
         'deadline',
+        'start_date',
         'source_status',
     ];
 
@@ -27,6 +28,7 @@ class Project extends Model
         return [
             'milestones' => 'array',
             'deadline' => 'date:Y-m-d',
+            'start_date' => 'date:Y-m-d',
             'status_changed_at' => 'datetime',
         ];
     }

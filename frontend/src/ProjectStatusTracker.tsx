@@ -4,8 +4,9 @@ import { Doughnut,Bar } from 'react-chartjs-2';
 import ErrorMessage from './ErrorMessage';
 import Loading from './Loading';
 import DateField from './DateField';
-import { isDeadlineInRange, isRangeActive, isRangeReversed, type DeadlineRange } from './deadlineFilter';
+import { ANY_DATE, isRangeActive, type DateRange } from './dateRange';
 import { summariseMemberProgress } from './memberProgress';
+import { isInPeriod, PERIOD_MATCHES, PERIOD_PRESETS, presetRange, type PeriodMatch, type PeriodPreset } from './periodFilter';
 import { milestoneInfo, sortByAlert, type AlertLevel, type Milestone, type MilestoneState, type ProjectAlert } from './projectAlerts';
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 import { getStatusAge, STUCK_THRESHOLD_DAYS } from './statusAge';
@@ -33,6 +34,7 @@ interface Project {
     name: string;
     status: ProjectStatus;
     programme?: string | null;
+    start_date?: string | null;
     deadline?: string | null;
     milestones?: Milestone[];
     /** Set for projects imported from h.i's projects-service, which owns their status. */
@@ -81,7 +83,6 @@ const chartTypes: { value: ChartType; label: string }[] = [
 const emptyStats: Stats = { total: 0, planned: 0, active: 0, on_hold: 0, completed: 0, cancelled: 0 };
 const formatDeadline = (d?: string | null) => (d ? d.slice(0, 10) : '—');
 const UNASSIGNED = '__unassigned__';
-const ANY_DEADLINE: DeadlineRange = { from: '', to: '' };
 
 // The table highlights rows on hover (table-hover). The expanded progress row is not
 // clickable, so it opts out of that highlight.
@@ -221,14 +222,16 @@ export function createStatusDistributionData(stats: Stats, hidden: HiddenStatuse
     };
 }
 
-export function createDoughnutCenterPlugin(total?: number): Plugin<'doughnut'> {
+// The total is read from the chart on every draw: react-chartjs-2 only registers plugins
+// when the chart is created, so a total passed in here would never change with the filters.
+export function createDoughnutCenterPlugin(): Plugin<'doughnut'> {
     return {
         id: 'doughnutCenterText',
         afterDraw(chart) {
             const arc = chart.getDatasetMeta(0).data[0];
             if (!arc) return;
-
-            const visibleTotal = total ?? (chart.data.datasets[0]?.data ?? [])
+            // The data only holds the statuses shown in the legend, so hidden ones aren't counted.
+            const visibleTotal = (chart.data.datasets[0]?.data ?? [])
                 .reduce((sum, value) => sum + Number(value ?? 0), 0);
             const { ctx } = chart;
             ctx.save();
@@ -244,6 +247,7 @@ export function createDoughnutCenterPlugin(total?: number): Plugin<'doughnut'> {
         },
     };
 }
+const doughnutCenter = createDoughnutCenterPlugin();
 
 /**
  * Hover tooltip of the status charts: the status name as the title, then the number of
@@ -296,7 +300,10 @@ export default function ProjectStatusTracker({ apiUrl = DEFAULT_API_URL, apiPath
     const [projects, setProjects] = useState<Project[]>([]);
     const [programme, setProgramme] = useState('');
     const [selectedProjectId, setSelectedProjectId] = useState('');
-    const [deadlineRange, setDeadlineRange] = useState<DeadlineRange>(ANY_DEADLINE);
+    const [period, setPeriod] = useState<PeriodPreset>('all');
+    const [periodMatch, setPeriodMatch] = useState<PeriodMatch>('running');
+    const [customPeriod, setCustomPeriod] = useState<DateRange>(ANY_DATE);
+    const periodRange = useMemo(() => (period === 'custom' ? customPeriod : presetRange(period)), [period, customPeriod]);
     const [events, setEvents] = useState<StatusEvent[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -305,13 +312,13 @@ export default function ProjectStatusTracker({ apiUrl = DEFAULT_API_URL, apiPath
     const [live, setLive] = useState<LiveState>('connecting');
     const [chartType, setChartType] = useState<ChartType>('bar');
     // Legend toggles are deliberately independent of the filters: hiding a status
-    // stays in effect when the coordinator changes the programme or deadline range.
+    // stays in effect when the coordinator changes the programme or the period.
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<ProjectStatus>>(() => new Set());
     const programmes = useMemo(() => [...new Set(projects.map(programmeName).filter(Boolean))].sort(), [projects]);
     const filteredProjects = useMemo(() => projects.filter((p) =>
         (!programme || (programme === UNASSIGNED ? !programmeName(p) : programmeName(p) === programme))
         && (!selectedProjectId || String(p.id) === selectedProjectId)
-        && isDeadlineInRange(p.deadline, deadlineRange)), [projects, programme, selectedProjectId, deadlineRange]);
+        && isInPeriod(p, periodRange, periodMatch)), [projects, programme, selectedProjectId, periodRange, periodMatch]);
     // Totals follow the filters, so they are counted here rather than taken from the API's stats.
     const stats = useMemo(() => filteredProjects.reduce<Stats>((result, p) => {
         result.total += 1;
@@ -424,8 +431,10 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
         };
     }, [fetchProjects, sseUrl]);
 
-    const rangeReversed = isRangeReversed(deadlineRange);
-    const filtering = programme !== '' || selectedProjectId !== '' || isRangeActive(deadlineRange);
+    const filtering = programme !== '' || selectedProjectId !== '' || isRangeActive(periodRange);
+    const emptyMessage = isRangeActive(periodRange)
+        ? 'No project data available for the selected period.'
+        : 'No projects match these filters.';
     const filteredIds = new Set(filteredProjects.map((p) => p.id));
     const visibleEvents = filtering
         // A deleted project is in no filter any more, so its event always stays visible
@@ -515,27 +524,58 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                             </select>
                         </div>
                         <div className="col-12 col-md-6 col-xl-2">
-                            <DateField id="project-deadline-from" label="Deadline from" value={deadlineRange.from} disabled={loading}
-                                invalid={rangeReversed} describedBy={rangeReversed ? 'project-deadline-error' : undefined}
-                                onChange={(from) => setDeadlineRange({ ...deadlineRange, from })} />
-                        </div>
-                        <div className="col-12 col-md-6 col-xl-2">
-                            <DateField id="project-deadline-to" label="Deadline to" value={deadlineRange.to} disabled={loading}
-                                invalid={rangeReversed} describedBy={rangeReversed ? 'project-deadline-error' : undefined}
-                                onChange={(to) => setDeadlineRange({ ...deadlineRange, to })} />
+                            <label htmlFor="project-period" className="form-label">Period</label>
+                            <select id="project-period" className="form-select" value={period}
+                                onChange={(e) => setPeriod(e.target.value as PeriodPreset)} disabled={loading}>
+                                {PERIOD_PRESETS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                            </select>
                         </div>
                         <div className="col-auto">
+                            <span id="project-period-match" className="form-label d-block">Match by</span>
+                            <div className="btn-group" role="radiogroup" aria-labelledby="project-period-match"
+                                aria-describedby="project-period-match-help">
+                                {PERIOD_MATCHES.map((m) => (
+                                    <Fragment key={m.value}>
+                                        <input type="radio" className="btn-check" name="project-period-match"
+                                            id={`project-period-match-${m.value}`} value={m.value}
+                                            checked={periodMatch === m.value} disabled={loading}
+                                            onChange={() => setPeriodMatch(m.value)} />
+                                        <label className="btn btn-outline-secondary" htmlFor={`project-period-match-${m.value}`}>
+                                            {m.label}
+                                        </label>
+                                    </Fragment>
+                                ))}
+                            </div>
+                        </div>
+                        {period === 'custom' && (
+                            <>
+                                <div className="col-12 col-md-6 col-xl-2">
+                                    {/* A later start clears the end, so the range is never reversed */}
+                                    <DateField id="project-period-from" label="Period from" value={customPeriod.from} disabled={loading}
+                                        onChange={(from) => setCustomPeriod({ from, to: customPeriod.to && customPeriod.to < from ? '' : customPeriod.to })} />
+                                </div>
+                                <div className="col-12 col-md-6 col-xl-2">
+                                    <DateField id="project-period-to" label="Period to" value={customPeriod.to} disabled={loading}
+                                        min={customPeriod.from || undefined}
+                                        onChange={(to) => setCustomPeriod({ ...customPeriod, to })} />
+                                </div>
+                            </>
+                        )}
+                        <div className="col-auto">
                             <button type="button" className="btn btn-outline-secondary"
-                                onClick={() => { setProgramme(''); setSelectedProjectId(''); setDeadlineRange(ANY_DEADLINE); }}>
+                                onClick={() => {
+                                    setProgramme(''); setSelectedProjectId('');
+                                    setPeriod('all'); setPeriodMatch('running'); setCustomPeriod(ANY_DATE);
+                                }}>
                                 Clear filters
                             </button>
                         </div>
                     </div>
-                    {rangeReversed && (
-                        <p id="project-deadline-error" className="small text-danger mt-2 mb-0" role="alert">
-                            "Deadline from" must be on or before "Deadline to".
-                        </p>
-                    )}
+                    <p id="project-period-match-help" className="small text-secondary mt-2 mb-0">
+                        {periodMatch === 'running'
+                            ? 'Keeps the projects that were running at some point of the period.'
+                            : 'Keeps the projects whose deadline falls in the period.'}
+                    </p>
                     <p className="small text-secondary mt-3 mb-0" role="status">
                         Showing {filteredProjects.length} of {projects.length} projects.
                     </p>
@@ -565,7 +605,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                             </div>
                             <div className="d-flex justify-content-center" style={{ height: '220px' }}>
                                 {stats.total === 0 && !loading ? (
-                                    <p className="text-secondary">No projects match these filters.</p>
+                                    <p className="text-secondary">{emptyMessage}</p>
                                 ) : allStatusesHidden ? (
                                     <p className="text-secondary text-center" role="status">
                                         No statuses selected. Click a status in the legend to display data.
@@ -576,7 +616,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                     <Doughnut
                                         data={statusDistributionData}
                                         options={doughnutOptions}
-                                        plugins={[createDoughnutCenterPlugin()]}
+                                        plugins={[doughnutCenter]}
                                     />
                                 )}
                             </div>
@@ -806,7 +846,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
 })}
                                 {!loading && filteredProjects.length === 0 && (
                                     <tr>
-                                        <td colSpan={9} className="text-secondary text-center">No projects match these filters.</td>
+                                        <td colSpan={9} className="text-secondary text-center">{emptyMessage}</td>
                                     </tr>
                                 )}
                             </tbody>

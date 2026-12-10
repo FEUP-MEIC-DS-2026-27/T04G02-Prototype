@@ -31,8 +31,18 @@ async function renderDashboard() {
   await screen.findByRole('cell', { name: 'October' });
 }
 
-const from = () => screen.getByRole('combobox', { name: 'Deadline from' });
-const to = () => screen.getByRole('combobox', { name: 'Deadline to' });
+const period = () => screen.getByRole('combobox', { name: 'Period' });
+const byDeadline = () => screen.getByRole('radio', { name: 'Deadline' });
+const byRunning = () => screen.getByRole('radio', { name: 'Running' });
+const from = () => screen.getByRole('combobox', { name: 'Period from' });
+const to = () => screen.getByRole('combobox', { name: 'Period to' });
+
+/** Switches the period to a custom range matched by deadline. */
+async function matchCustomRangeByDeadline() {
+  const user = userEvent.setup();
+  await user.selectOptions(period(), 'Custom range');
+  await user.click(byDeadline());
+}
 
 /** Picks a date in the field's calendar, or clears it when the value is ''. */
 async function setDate(field: HTMLElement, value: string) {
@@ -79,9 +89,22 @@ describe('isDeadlineInRange', () => {
   });
 });
 
-describe('deadline filter', () => {
+describe('period filter, matched by deadline', () => {
+  it('matches by running time until Deadline is chosen', async () => {
+    await renderDashboard();
+
+    expect(byRunning()).toBeChecked();
+    expect(byDeadline()).not.toBeChecked();
+    expect(screen.getByRole('radiogroup', { name: 'Match by' })).toHaveAccessibleDescription(/running at some point/);
+
+    await userEvent.setup().click(byDeadline());
+    expect(byDeadline()).toBeChecked();
+    expect(screen.getByRole('radiogroup', { name: 'Match by' })).toHaveAccessibleDescription(/deadline falls in the period/);
+  });
+
   it('shows every project until a date is chosen, including the ones without a deadline', async () => {
     await renderDashboard();
+    await matchCustomRangeByDeadline();
 
     expect(from()).toHaveTextContent('Any date');
     expect(to()).toHaveTextContent('Any date');
@@ -90,6 +113,7 @@ describe('deadline filter', () => {
 
   it('filters the inventory, totals and chart, with both ends included', async () => {
     await renderDashboard();
+    await matchCustomRangeByDeadline();
 
     await setDate(from(), '2026-12-01');
     await setDate(to(), '2026-12-31');
@@ -105,6 +129,7 @@ describe('deadline filter', () => {
 
   it('accepts only a start or only an end date', async () => {
     await renderDashboard();
+    await matchCustomRangeByDeadline();
 
     await setDate(from(), '2026-12-02');
     expect(shownNames()).toEqual(['Late December']);
@@ -119,31 +144,29 @@ describe('deadline filter', () => {
     await renderDashboard();
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Funding programme' }), 'FCT');
+    await matchCustomRangeByDeadline();
     await setDate(from(), '2026-12-01');
 
     expect(shownNames()).toEqual(['Early December']);
   });
 
-  it('explains a reversed range, and stops once it is fixed', async () => {
+  it('switches between deadline and running time without losing the dates', async () => {
+    const user = userEvent.setup();
     await renderDashboard();
+    await matchCustomRangeByDeadline();
+    await setDate(from(), '2026-12-01');
 
-    await setDate(from(), '2026-12-31');
-    await setDate(to(), '2026-12-01');
-    expect(screen.getByRole('alert')).toHaveTextContent('"Deadline from" must be on or before "Deadline to".');
-    expect(from()).toBeInvalid();
-    expect(to()).toBeInvalid();
-    expect(to()).toHaveAccessibleDescription(/must be on or before/);
-    expect(shownNames()).toEqual([]);
-    expect(screen.getAllByText('No projects match these filters.')).toHaveLength(2); // chart and table
+    // Undated has no start or deadline: it may still be running, but it has no deadline to match
+    expect(shownNames()).toEqual(['Early December', 'Late December']);
 
-    await setDate(to(), '2026-12-31');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(from()).toBeValid();
-    expect(shownNames()).toEqual(['Late December']);
+    await user.click(byRunning());
+    expect(from()).toHaveTextContent('2026-12-01');
+    expect(shownNames()).toEqual(['Early December', 'Late December', 'Undated']);
   });
 
   it('only shows live events for the projects in the range', async () => {
     await renderDashboard();
+    await matchCustomRangeByDeadline();
     act(() => {
       FakeEventSource.latest().emit({ project_id: 1, status: 'completed', timestamp: 't1' });
       FakeEventSource.latest().emit({ project_id: 3, status: 'planned', timestamp: 't2' });
@@ -160,13 +183,15 @@ describe('deadline filter', () => {
   it('is reset by Clear filters', async () => {
     const user = userEvent.setup();
     await renderDashboard();
+    await matchCustomRangeByDeadline();
     await setDate(from(), '2026-12-01');
     await setDate(to(), '2026-12-31');
 
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
 
-    expect(from()).toHaveTextContent('Any date');
-    expect(to()).toHaveTextContent('Any date');
+    expect(period()).toHaveDisplayValue('All time');
+    expect(byRunning()).toBeChecked();
+    expect(screen.queryByRole('combobox', { name: 'Period from' })).not.toBeInTheDocument();
     expect(shownNames()).toHaveLength(seed.length);
   });
 });
