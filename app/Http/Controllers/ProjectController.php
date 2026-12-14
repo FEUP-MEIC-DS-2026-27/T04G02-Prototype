@@ -10,17 +10,37 @@ use Junges\Kafka\Message\Message;
 
 class ProjectController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $validated = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'page_size' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
         $counts = Project::selectRaw('status, count(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
         $stats = ['total' => (int) $counts->sum()];
         foreach (Project::STATUSES as $status) {
             $stats[$status] = (int) ($counts[$status] ?? 0);
         }
 
+        // Without page/page_size the response keeps its original shape: every project.
+        if (! $request->hasAny(['page', 'page_size'])) {
+            return response()->json([
+                'projects' => Project::orderBy('id', 'asc')->get(),
+                'stats' => $stats,
+            ]);
+        }
+
+        $paginator = Project::orderBy('id', 'asc')
+            ->paginate((int) ($validated['page_size'] ?? 20), ['*'], 'page', (int) ($validated['page'] ?? 1));
+
         return response()->json([
-            'projects' => Project::orderBy('id', 'asc')->get(),
+            'projects' => $paginator->items(),
             'stats' => $stats,
+            'page' => $paginator->currentPage(),
+            'page_size' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'total_pages' => $paginator->lastPage(),
+            'has_more' => $paginator->hasMorePages(),
         ]);
     }
 
