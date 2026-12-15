@@ -17,6 +17,7 @@ export const contractVersion = 1;
 // URLs as props, and standalone builds can set them at build time.
 const DEFAULT_API_URL: string = import.meta.env.PUBLIC_PROJECTS_API_URL ?? 'http://localhost:8340';
 const DEFAULT_SSE_URL: string = import.meta.env.PUBLIC_PROJECTS_SSE_URL ?? 'http://localhost:8341/events';
+const INVENTORY_PAGE_SIZE = 10;
 
 interface ProjectStatusTrackerProps {
     /** Origin of the project status API ('' for the same origin as the page). */
@@ -326,6 +327,15 @@ export default function ProjectStatusTracker({ apiUrl = DEFAULT_API_URL, apiPath
         return result;
     }, { ...emptyStats }), [filteredProjects]);
     const rankedProjects = useMemo(() => sortByAlert(filteredProjects), [filteredProjects]);
+    const [inventoryPage, setInventoryPage] = useState(1);
+    const inventoryPageCount = Math.max(1, Math.ceil(rankedProjects.length / INVENTORY_PAGE_SIZE));
+    const inventoryCurrentPage = Math.min(inventoryPage, inventoryPageCount);
+    const pagedProjects = rankedProjects.slice(
+        (inventoryCurrentPage - 1) * INVENTORY_PAGE_SIZE,
+        inventoryCurrentPage * INVENTORY_PAGE_SIZE,
+    );
+    // A filter change can remove the page the coordinator was on, so start over.
+    useEffect(() => { setInventoryPage(1); }, [programme, selectedProjectId, periodRange, periodMatch]);
     const [expanded, setExpanded] = useState<Set<number>>(new Set());
 const [updatingMilestone, setUpdatingMilestone] = useState<string | null>(null);
 
@@ -713,7 +723,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                 </tr>
                             </thead>
                             <tbody>
-                               {rankedProjects.map(({ project: p, alert }) => {
+                               {pagedProjects.map(({ project: p, alert }) => {
     const open = expanded.has(p.id);
     const milestones = indexedMilestones(p);
     const team = summariseMemberProgress(p.milestones ?? []);
@@ -852,6 +862,27 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                             </tbody>
                         </table>
                     </div>
+                    {inventoryPageCount > 1 && (
+                        <nav className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3" aria-label="Project inventory pages">
+                            <span className="small text-secondary">
+                                Showing {(inventoryCurrentPage - 1) * INVENTORY_PAGE_SIZE + 1}–
+                                {Math.min(inventoryCurrentPage * INVENTORY_PAGE_SIZE, rankedProjects.length)} of {rankedProjects.length} projects
+                            </span>
+                            <div className="d-flex align-items-center gap-2">
+                                <button type="button" className="btn btn-sm btn-outline-secondary"
+                                    disabled={inventoryCurrentPage === 1}
+                                    onClick={() => setInventoryPage(inventoryCurrentPage - 1)}>
+                                    Previous
+                                </button>
+                                <span className="small text-secondary">Page {inventoryCurrentPage} of {inventoryPageCount}</span>
+                                <button type="button" className="btn btn-sm btn-outline-secondary"
+                                    disabled={inventoryCurrentPage === inventoryPageCount}
+                                    onClick={() => setInventoryPage(inventoryCurrentPage + 1)}>
+                                    Next
+                                </button>
+                            </div>
+                        </nav>
+                    )}
                 </div>
             </div>
         </section>
