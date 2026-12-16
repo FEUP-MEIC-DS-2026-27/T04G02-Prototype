@@ -119,7 +119,7 @@ describe('period filter, matched by deadline', () => {
     await setDate(to(), '2026-12-31');
 
     expect(shownNames()).toEqual(['Early December', 'Late December']);
-    expect(screen.getByText(/^Showing/)).toHaveTextContent('Showing 2 of 4 projects.');
+   expect(screen.getByRole('status')).toHaveTextContent('Showing 2 of 4 projects.');
     expect(statCard('Total Projects')).toHaveTextContent('2');
     expect(statCard('Planned')).toHaveTextContent('1');
     expect(statCard('Active')).toHaveTextContent('1');

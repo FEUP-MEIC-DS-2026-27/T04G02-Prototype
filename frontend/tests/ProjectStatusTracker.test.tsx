@@ -73,12 +73,12 @@ describe('ProjectStatusTracker', () => {
     await screen.findByRole('cell', { name: 'Project 01' });
 
     expect(screen.getAllByRole('row')).toHaveLength(11); // header + 10 projects
-    const pages = screen.getByRole('navigation', { name: 'Project inventory pages' });
-    expect(pages).toHaveTextContent('Showing 1–10 of 12 projects');
-    await user.click(within(pages).getByRole('button', { name: 'Next' }));
-    expect(screen.getAllByRole('row')).toHaveLength(3); // header + 2 projects
-    expect(pages).toHaveTextContent('Showing 11–12 of 12 projects');
-    expect(pages).toHaveTextContent('Page 2 of 2');
+const pages = screen.getByRole('navigation', { name: 'Project inventory pagination' });
+expect(screen.getByText('Showing 1–10 of 12 projects')).toBeInTheDocument();
+await user.click(within(pages).getByRole('button', { name: 'Next' }));
+expect(screen.getAllByRole('row')).toHaveLength(3); // header + 2 projects
+expect(screen.getByText('Showing 11–12 of 12 projects')).toBeInTheDocument();
+expect(within(pages).getByRole('button', { name: '2' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('falls back to the standalone URLs when no props are given', async () => {
