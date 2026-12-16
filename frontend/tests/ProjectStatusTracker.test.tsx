@@ -63,6 +63,24 @@ describe('ProjectStatusTracker', () => {
     expect(FakeEventSource.latest().url).toBe(SSE);
   });
 
+  it('pages the project inventory', async () => {
+    const user = userEvent.setup();
+    const many: FakeProject[] = Array.from({ length: 12 }, (_, index) => ({
+      id: index + 1, name: `Project ${String(index + 1).padStart(2, '0')}`, status: 'active',
+    }));
+    installFakeProjectsApi(API, many);
+    renderDashboard();
+    await screen.findByRole('cell', { name: 'Project 01' });
+
+    expect(screen.getAllByRole('row')).toHaveLength(11); // header + 10 projects
+    const pages = screen.getByRole('navigation', { name: 'Project inventory pages' });
+    expect(pages).toHaveTextContent('Showing 1–10 of 12 projects');
+    await user.click(within(pages).getByRole('button', { name: 'Next' }));
+    expect(screen.getAllByRole('row')).toHaveLength(3); // header + 2 projects
+    expect(pages).toHaveTextContent('Showing 11–12 of 12 projects');
+    expect(pages).toHaveTextContent('Page 2 of 2');
+  });
+
   it('falls back to the standalone URLs when no props are given', async () => {
     const api = installFakeProjectsApi('http://localhost:8340', seed);
     renderDashboard({});

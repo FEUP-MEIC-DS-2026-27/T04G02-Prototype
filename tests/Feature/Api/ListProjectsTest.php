@@ -71,4 +71,39 @@ class ListProjectsTest extends TestCase
                 'total' => 7, 'planned' => 3, 'active' => 2, 'on_hold' => 0, 'completed' => 1, 'cancelled' => 1,
             ]);
     }
+
+    public function test_it_pages_when_page_or_page_size_is_sent(): void
+    {
+        Project::factory()->count(5)->create();
+
+        $this->getJson('/api/projects?page=2&page_size=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'projects')
+            ->assertJsonPath('page', 2)
+            ->assertJsonPath('page_size', 2)
+            ->assertJsonPath('total', 5)
+            ->assertJsonPath('total_pages', 3)
+            ->assertJsonPath('has_more', true)
+            ->assertJsonPath('stats.total', 5);
+    }
+
+    public function test_a_page_past_the_end_is_empty_but_keeps_the_total(): void
+    {
+        Project::factory()->count(3)->create();
+
+        $this->getJson('/api/projects?page=9&page_size=2')
+            ->assertOk()
+            ->assertJsonCount(0, 'projects')
+            ->assertJsonPath('total', 3)
+            ->assertJsonPath('total_pages', 2)
+            ->assertJsonPath('has_more', false);
+    }
+
+    public function test_it_rejects_invalid_pagination(): void
+    {
+        $this->getJson('/api/projects?page=0')->assertStatus(422);
+        $this->getJson('/api/projects?page_size=0')->assertStatus(422);
+        $this->getJson('/api/projects?page_size=101')->assertStatus(422);
+        $this->getJson('/api/projects?page=abc')->assertStatus(422);
+    }
 }
