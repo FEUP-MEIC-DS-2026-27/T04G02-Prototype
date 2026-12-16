@@ -42,7 +42,7 @@ function expectProjects(names: string[], [total, planned, active, completed]: nu
     .map((cell) => cell.textContent);
   // Rows are ranked by alert level, so compare them as a set.
   expect([...shown].sort()).toEqual([...names].sort());
-  expect(screen.getByText(/^Showing/)).toHaveTextContent(`Showing ${names.length} of ${seed.length} projects.`);
+expect(screen.getByRole('status')).toHaveTextContent(`Showing ${names.length} of ${seed.length} projects.`);
   expect(statCard('Total Projects')).toHaveTextContent(String(total));
   expect(statCard('Planned')).toHaveTextContent(String(planned));
   expect(statCard('Active')).toHaveTextContent(String(active));

@@ -81,8 +81,7 @@ describe('period filter', () => {
     await user.selectOptions(period(), 'Year to date');
     expect(period()).toHaveDisplayValue('Year to date');
     expect(shownNames()).toEqual(['Autumn', 'Spring']);
-    expect(screen.getByText(/^Showing/)).toHaveTextContent('Showing 2 of 4 projects.');
-    expect(statCard('Total Projects')).toHaveTextContent('2');
+expect(screen.getByRole('status')).toHaveTextContent('Showing 2 of 4 projects.');    expect(statCard('Total Projects')).toHaveTextContent('2');
     expect(statCard('Active')).toHaveTextContent('1');
     expect(statCard('Completed')).toHaveTextContent('1');
     expect(screen.getByTestId('status-chart')).toHaveTextContent('0,1,0,1,0');

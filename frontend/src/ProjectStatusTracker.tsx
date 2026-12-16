@@ -293,8 +293,7 @@ export function createBarOptions(stats: Stats, hidden: HiddenStatuses = new Set(
     };
 }
 
-// Bootstrap classes only. The stylesheet comes from the host (integrated) or from
-// bootstrap.tsx (standalone), and the host owns the router.
+
 export default function ProjectStatusTracker({ apiUrl = DEFAULT_API_URL, apiPath = '/api/projects', sseUrl = DEFAULT_SSE_URL }: ProjectStatusTrackerProps) {
     const projectsUrl = `${apiUrl}${apiPath}`;
     const [projects, setProjects] = useState<Project[]>([]);
@@ -311,6 +310,8 @@ export default function ProjectStatusTracker({ apiUrl = DEFAULT_API_URL, apiPath
     const [updatingId, setUpdatingId] = useState<number | null>(null);
     const [live, setLive] = useState<LiveState>('connecting');
     const [chartType, setChartType] = useState<ChartType>('bar');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(5);
     // Legend toggles are deliberately independent of the filters: hiding a status
     // stays in effect when the coordinator changes the programme or the period.
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<ProjectStatus>>(() => new Set());
@@ -326,6 +327,26 @@ export default function ProjectStatusTracker({ apiUrl = DEFAULT_API_URL, apiPath
         return result;
     }, { ...emptyStats }), [filteredProjects]);
     const rankedProjects = useMemo(() => sortByAlert(filteredProjects), [filteredProjects]);
+    const totalPages = Math.ceil(rankedProjects.length / itemsPerPage);
+    const paginatedProjects = useMemo(() => {
+        const startIndex = (currentPage - 1) * itemsPerPage;
+
+        return rankedProjects.slice(
+            startIndex,
+            startIndex + itemsPerPage
+        );
+    }, [rankedProjects, currentPage, itemsPerPage]);
+
+    const startItem = rankedProjects.length === 0
+        ? 0
+        : (currentPage - 1) * itemsPerPage + 1;
+    const endItem = Math.min(
+        currentPage * itemsPerPage,
+        rankedProjects.length
+    );
+    useEffect(() => {
+    setCurrentPage((page) => Math.min(page, Math.max(1, totalPages)));
+}, [totalPages]);
     const [expanded, setExpanded] = useState<Set<number>>(new Set());
 const [updatingMilestone, setUpdatingMilestone] = useState<string | null>(null);
 
@@ -713,8 +734,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                 </tr>
                             </thead>
                             <tbody>
-                               {rankedProjects.map(({ project: p, alert }) => {
-    const open = expanded.has(p.id);
+{paginatedProjects.map(({ project: p, alert }) => {    const open = expanded.has(p.id);
     const milestones = indexedMilestones(p);
     const team = summariseMemberProgress(p.milestones ?? []);
     return (
@@ -796,6 +816,7 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                             );
                                         })}
                                     </ul>
+                                    
                                 </div>
                             )}
                             <table className="table table-sm align-middle mb-0">
@@ -823,13 +844,13 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                                 <td className={info.state === 'overdue' ? 'text-danger' : 'text-secondary'}>{info.timeLabel}</td>
                                                 <td>
                                                   <input
-    type="checkbox"
-    className="form-check-input"
-    checked={m.status === 'achieved'}
-    disabled={updatingMilestone === key}
-    aria-label={`Mark ${m.title} as achieved`}
-    onChange={(e) => handleMilestoneToggle(p, index, e.target.checked)}
-/>
+                                                    type="checkbox"
+                                                    className="form-check-input"
+                                                    checked={m.status === 'achieved'}
+                                                    disabled={updatingMilestone === key}
+                                                    aria-label={`Mark ${m.title} as achieved`}
+                                                    onChange={(e) => handleMilestoneToggle(p, index, e.target.checked)}
+                                                />
                                                 </td>
                                             </tr>
                                         );
@@ -851,6 +872,74 @@ i === index ? { ...m, status: achieved ? ('achieved' as const) : ('not_achieved'
                                 )}
                             </tbody>
                         </table>
+                    </div>
+                    <div className="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mt-3">
+
+                        <div className="d-flex align-items-center gap-2">
+                            <label htmlFor="inventory-page-size" className="small text-secondary">
+                                Rows per page:
+                            </label>
+
+                            <select
+                                id="inventory-page-size"
+                                className="form-select form-select-sm w-auto"
+                                value={itemsPerPage}
+                                onChange={(e) => {
+                                    setItemsPerPage(Number(e.target.value));
+                                    setCurrentPage(1);
+                                }}
+                            >
+                                <option value={5}>5</option>
+                                <option value={10}>10</option>
+                                <option value={25}>25</option>
+                                <option value={50}>50</option>
+                            </select>
+                        </div>
+
+                        <span className="small text-secondary">
+                            Showing {startItem}–{endItem} of {rankedProjects.length} projects
+                        </span>
+
+                        <nav aria-label="Project inventory pagination">
+                            <ul className="pagination pagination-sm mb-0">
+
+                                <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
+                                    <button
+                                        className="page-link"
+                                        disabled={currentPage === 1}
+                                        onClick={() => setCurrentPage((p) => p - 1)}
+                                    >
+                                        Previous
+                                    </button>
+                                </li>
+
+                                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                                    <li
+                                        key={page}
+                                        className={`page-item ${currentPage === page ? 'active' : ''}`}
+                                    >
+                                        <button
+                                            className="page-link"
+                                            onClick={() => setCurrentPage(page)}
+                                            aria-current={currentPage === page ? 'page' : undefined}
+                                        >
+                                            {page}
+                                        </button>
+                                    </li>
+                                ))}
+
+                                <li className={`page-item ${currentPage === totalPages || totalPages === 0 ? 'disabled' : ''}`}>
+                                    <button
+                                        className="page-link"
+                                        disabled={currentPage === totalPages || totalPages === 0}
+                                        onClick={() => setCurrentPage((p) => p + 1)}
+                                    >
+                                        Next
+                                    </button>
+                                </li>
+
+                            </ul>
+                        </nav>
                     </div>
                 </div>
             </div>
