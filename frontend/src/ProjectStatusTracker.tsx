@@ -312,7 +312,7 @@ export default function ProjectStatusTracker({ apiUrl = DEFAULT_API_URL, apiPath
     const [live, setLive] = useState<LiveState>('connecting');
     const [chartType, setChartType] = useState<ChartType>('bar');
     const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(5);
+    const [itemsPerPage, setItemsPerPage] = useState(INVENTORY_PAGE_SIZE);
     // Legend toggles are deliberately independent of the filters: hiding a status
     // stays in effect when the coordinator changes the programme or the period.
     const [hiddenStatuses, setHiddenStatuses] = useState<Set<ProjectStatus>>(() => new Set());
